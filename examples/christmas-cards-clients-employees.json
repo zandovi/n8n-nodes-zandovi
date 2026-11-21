@@ -1,0 +1,738 @@
+{
+  "name": "Zandovi: personalised Christmas cards for clients and employees (Gmail, SMTP or Resend)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2b4bd1ab-ac6b-54e2-8b61-94c2cab8e885",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8456a653-18bc-58a8-9565-a6453f037db2",
+              "name": "testMode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cd2cdd57-a14f-528f-9962-92952fa4b2b4",
+              "name": "testEmail",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "a7c8cfb7-a89e-51dc-9182-afabdd015ef8",
+              "name": "sender",
+              "value": "gmail",
+              "type": "string"
+            },
+            {
+              "id": "79e986b7-1498-5bd5-8dcb-45f48c47102a",
+              "name": "fromName",
+              "value": "Northwind Studio",
+              "type": "string"
+            },
+            {
+              "id": "ea286c3d-cd0c-5069-9f90-ae2203bc5ba2",
+              "name": "fromEmail",
+              "value": "hello@example.com",
+              "type": "string"
+            },
+            {
+              "id": "2607f09e-3f66-521c-af33-f75c4342e919",
+              "name": "subject",
+              "value": "Merry Christmas from Northwind Studio",
+              "type": "string"
+            },
+            {
+              "id": "3a3addbb-cfb7-5893-95e0-29cc3f4fc1c3",
+              "name": "clientSignature",
+              "value": "Warm wishes, the Northwind Studio team",
+              "type": "string"
+            },
+            {
+              "id": "0386d185-44b5-5d2c-907b-c15b30f2da82",
+              "name": "employeeSignature",
+              "value": "Kasia & the Northwind team",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "971e4181-9e57-5cb6-85ca-82b074803839",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "christmas-ornament-trio",
+        "reuseExisting": true
+      },
+      "id": "b4c7b23c-bfa6-5bfc-a7ab-63f6e3303647",
+      "name": "Client card template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "christmas-little-tree",
+        "reuseExisting": true
+      },
+      "id": "f90b0063-95ef-5013-83b4-11000ac6c405",
+      "name": "Employee card template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "2212275b-f1d6-5adf-a5f5-98901b77ded6",
+      "name": "Read recipients",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c27c4585-8c8d-59e1-93e8-9c8768bf5c59",
+              "leftValue": "={{ $json.sent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "1ed09af9-0629-5f4c-ba83-0840cf12f109",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7d70242d-d2e3-5a25-b099-437a866f81c6",
+      "name": "Not sent yet",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One output item per recipient: which template, which text, who receives it.\nconst s = $('Settings').first().json;\nconst clientTemplateId = $('Client card template').first().json.id;\nconst employeeTemplateId = $('Employee card template').first().json.id;\n\nlet rows = $input.all();\n// Test mode: only the first 3 rows, and every card goes to testEmail.\nif (s.testMode) rows = rows.slice(0, 3);\n\nreturn rows.map(({ json: r }, index) => {\n  const name = String(r.name || '').trim();\n  const firstName = name.split(/\\s+/)[0] || 'friend';\n  const isEmployee = String(r.segment || '').trim().toLowerCase() === 'employee';\n  const message = String(r.personal_message || '').trim();\n\n  const variables = isEmployee\n    ? {\n        eyebrow: `MERRY CHRISTMAS, ${firstName.toUpperCase()}`,\n        headline: 'Thank you\\nfor this year.',\n        message: message || 'Your work made this year special. Enjoy a restful break with the people you love.',\n        signature: s.employeeSignature,\n      }\n    : {\n        eyebrow: `DEAR ${name.toUpperCase()}`,\n        headline: 'Merry\\nChristmas',\n        message: message || 'Thank you for a wonderful year of working together. We wish you a peaceful Christmas and a happy, healthy New Year.',\n        signature: s.clientSignature,\n      };\n\n  return {\n    json: {\n      name,\n      firstName,\n      email: r.email,\n      segment: isEmployee ? 'employee' : 'client',\n      to: s.testMode ? s.testEmail : r.email,\n      templateId: isEmployee ? employeeTemplateId : clientTemplateId,\n      variables,\n      fileName: 'christmas-card-' + firstName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),\n    },\n    pairedItem: { item: index },\n  };\n});"
+      },
+      "id": "f0fb35d6-168a-5f00-9134-a6a2108663b2",
+      "name": "Build card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "generate",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.templateId }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ $json.variables }}",
+        "delivery": "binary",
+        "format": "jpeg",
+        "options": {
+          "fileName": "={{ $json.fileName }}",
+          "quality": 90
+        },
+        "binaryPropertyName": "data"
+      },
+      "id": "5c01004f-926c-5747-8185-fd87a24ce8e4",
+      "name": "Render card",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fdec594f-93a9-5d10-8614-b2249d9fae32",
+                    "leftValue": "={{ $('Settings').first().json.sender }}",
+                    "rightValue": "gmail",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Gmail"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "133c2885-fc07-593c-ae56-68b230990ddf",
+                    "leftValue": "={{ $('Settings').first().json.sender }}",
+                    "rightValue": "smtp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "SMTP"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "52f4364f-5b1d-5471-b539-13e536f7ad0b",
+                    "leftValue": "={{ $('Settings').first().json.sender }}",
+                    "rightValue": "resend",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Resend"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ec775a19-5c6f-583b-bd3b-31a2ea4a415f",
+      "name": "Choose sender",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Build card').item.json.to }}",
+        "subject": "={{ $('Settings').first().json.subject }}",
+        "emailType": "html",
+        "message": "=<p>Dear {{ $('Build card').item.json.firstName }},</p><p>We made a little Christmas card just for you. You will find it attached.</p><p>{{ $('Build card').item.json.variables.signature }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Settings').first().json.fromName }}",
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "1f30126b-20fd-5521-81f8-5e6d55019f49",
+      "name": "Send with Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Settings').first().json.fromName }} <{{ $('Settings').first().json.fromEmail }}>",
+        "toEmail": "={{ $('Build card').item.json.to }}",
+        "subject": "={{ $('Settings').first().json.subject }}",
+        "emailFormat": "html",
+        "html": "=<p>Dear {{ $('Build card').item.json.firstName }},</p><p>We made a little Christmas card just for you. You will find it attached.</p><p>{{ $('Build card').item.json.variables.signature }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "attachments": "data"
+        }
+      },
+      "id": "5039fc10-3440-59a0-bb94-6b07329b690f",
+      "name": "Send with SMTP",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2040,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "binaryToPropery",
+        "binaryPropertyName": "data",
+        "destinationKey": "imageBase64",
+        "options": {}
+      },
+      "id": "ecb67919-54fd-59de-bc07-7d3c473b79eb",
+      "name": "Card to base64",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $('Settings').first().json.testMode ? 'test-' + $execution.id + '-' + $('Build card').item.json.email : 'christmas-' + $now.year + '-' + $('Build card').item.json.email }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  from: `${$('Settings').first().json.fromName} <${$('Settings').first().json.fromEmail}>`,\n  to: [$('Build card').item.json.to],\n  subject: $('Settings').first().json.subject,\n  html: `<p>Dear ${$('Build card').item.json.firstName},</p><p>We made a little Christmas card just for you.</p><p><img src=\"cid:christmas-card\" alt=\"Christmas card\" width=\"600\" style=\"max-width:100%;border-radius:8px\"></p><p>${$('Build card').item.json.variables.signature}</p>`,\n  attachments: [{\n    filename: $('Build card').item.json.fileName + '.jpg',\n    content: $json.imageBase64,\n    content_id: 'christmas-card'\n  }]\n}) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 600
+            }
+          }
+        }
+      },
+      "id": "50e97f71-b457-55db-9068-32052b7cd82f",
+      "name": "Send with Resend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c9a463f5-0bfb-55ee-b2b8-3ed169e96b92",
+              "leftValue": "={{ $('Settings').first().json.testMode }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9c3bc0da-bc31-5c3f-9181-4198d8a39d03",
+      "name": "Skip in test mode",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $('Build card').item.json.email }}",
+            "sent": "={{ $now.toISODate() }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sent",
+              "displayName": "sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "7f378526-fbff-5400-bb98-3cf1211c2ad1",
+      "name": "Mark as sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Personalised Christmas cards for clients and employees\n\nRenders one card per person with **Zandovi** and emails it, with one template for clients and another for employees.\n\n**Setup (about 10 minutes)**\n1. Add a **Zandovi API** credential (API key with `templates:read`, `templates:write`, `render`) to the three Zandovi nodes.\n2. Create a Google Sheet with the columns `name`, `email`, `segment` (`client` or `employee`), `personal_message` (optional) and `sent`, then pick it in **Read recipients** and **Mark as sent**.\n3. In **Settings**, choose `sender` (`gmail`, `smtp` or `resend`) and connect that send node only.\n4. Run it with `testMode` on: the first 3 cards go to `testEmail`. Then turn `testMode` off and run again.\n\nRows with a date in `sent` are skipped, so a stopped or failed run can be started again without emailing anyone twice. Every card is one render from your Zandovi plan.",
+        "height": 560,
+        "width": 620,
+        "color": 4
+      },
+      "id": "c1345c43-ef8f-55f0-a70d-eece780fb5ad",
+      "name": "Sticky overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Templates\nThe two **Create From Library** nodes copy the *Ornament Trio* (clients) and *Little Tree* (employees) Christmas cards into your account the first time, then reuse those copies. Edit the copies in the Zandovi designer to add your logo or colours; the workflow keeps finding them.\n\nSwap in any other Christmas card from the library that has the variables `eyebrow`, `headline`, `message` and `signature`, such as *Geometric Forest*.",
+        "height": 380,
+        "width": 460,
+        "color": 6
+      },
+      "id": "eea9c108-c4fa-5178-8961-602f79b3058e",
+      "name": "Sticky templates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Pick one sender\n- **Gmail**: easiest. About 500 emails a day on a free account, 2,000 on Google Workspace.\n- **SMTP**: any mail provider (Microsoft 365, Zoho, your host).\n- **Resend**: best for long lists. Verify your domain in Resend, then create a **Header Auth** credential: name `Authorization`, value `Bearer re_…`. The card shows inline in the email, and the `Idempotency-Key` header stops Resend from sending the same card twice in 24 hours (test runs use a fresh key each time).",
+        "height": 360,
+        "width": 520,
+        "color": 5
+      },
+      "id": "1abb4fc5-5c09-585e-a587-e6704789a265",
+      "name": "Sticky senders",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        -320
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Client card template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Client card template": {
+      "main": [
+        [
+          {
+            "node": "Employee card template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employee card template": {
+      "main": [
+        [
+          {
+            "node": "Read recipients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read recipients": {
+      "main": [
+        [
+          {
+            "node": "Not sent yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not sent yet": {
+      "main": [
+        [
+          {
+            "node": "Build card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build card": {
+      "main": [
+        [
+          {
+            "node": "Render card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render card": {
+      "main": [
+        [
+          {
+            "node": "Choose sender",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose sender": {
+      "main": [
+        [
+          {
+            "node": "Send with Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send with SMTP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Card to base64",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Card to base64": {
+      "main": [
+        [
+          {
+            "node": "Send with Resend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send with Gmail": {
+      "main": [
+        [
+          {
+            "node": "Skip in test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send with SMTP": {
+      "main": [
+        [
+          {
+            "node": "Skip in test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send with Resend": {
+      "main": [
+        [
+          {
+            "node": "Skip in test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip in test mode": {
+      "main": [
+        [
+          {
+            "node": "Mark as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

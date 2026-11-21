@@ -55,7 +55,7 @@ Lists the templates in the required **Project**, one output item per template. W
 
 ### Create From Library
 
-Copies one of the seven starter templates that have variables (Starter Coupon, Starter Gift Card, Starter Event Ticket, Starter Certificate, Starter OG Image, Product Spotlight and Guest Spotlight) into your account. Pick it from the **Library Template** list, which the node reads live from `<Base URL>/library/index.json`. Needs the `templates:write` scope. Options: **Project** (optional; its first entry, **Default (Your Oldest Project)**, leaves it empty, which means your oldest project, or a new "My first project") and **Reuse Existing Copy**. After that entry, the Project list shows every project the key can see, but the copy can only go into one of your own projects: a project shared by another member is refused with a `403`, and the node says so.
+Copies a Zandovi library template that has variables into your account: the starter templates (Starter Coupon, Starter Gift Card, Starter Event Ticket, Starter Certificate, Starter OG Image, Product Spotlight and Guest Spotlight) and seasonal ones such as the Christmas cards and the Christmas Gift Voucher. Pick it from the **Library Template** list, which the node reads live from `<Base URL>/library/index.json`. Needs the `templates:write` scope. Options: **Project** (optional; its first entry, **Default (Your Oldest Project)**, leaves it empty, which means your oldest project, or a new "My first project") and **Reuse Existing Copy**. After that entry, the Project list shows every project the key can see, but the copy can only go into one of your own projects: a project shared by another member is refused with a `403`, and the node says so.
 
 **Reuse Existing Copy** is on by default: if you already have a copy, the node returns it instead of creating another, so a workflow that runs it on every execution never fills your template limit. The output is the template plus `reused`, `true` when the existing copy was returned and `false` when a new one was created. If you delete the copy, the next run creates a new one with a new id, so map the template id from this node's output into the next node; do not hard-code it.
 
@@ -154,6 +154,12 @@ Import any of these into n8n (Workflows → Import from File). They ship without
 - [`examples/og-image-per-blog-post.json`](examples/og-image-per-blog-post.json): an RSS Feed Trigger renders an OG image for every new blog post as a share link (uses the `open-graph-starter-variables` starter).
 - [`examples/coupon-per-new-customer.json`](examples/coupon-per-new-customer.json): a Stripe Trigger renders a coupon with a QR code for every new customer and emails it with Gmail (uses `coupon-starter-variables`).
 - [`examples/certificate-pdf-from-sheets.json`](examples/certificate-pdf-from-sheets.json): a Google Sheets Trigger renders a PDF certificate for every new row, then emails it and saves it to Google Drive (uses `certificate-starter-variables`).
+- [`examples/christmas-cards-clients-employees.json`](examples/christmas-cards-clients-employees.json): personalised Christmas cards from a Google Sheet, one template for clients and one for employees, sent with Gmail, SMTP or Resend, with a test mode and a `sent` column so a run can be repeated safely.
+- [`examples/christmas-gift-vouchers.json`](examples/christmas-gift-vouchers.json): a Christmas gift voucher with a unique code for every client; the codes are written to the sheet before anything is sent.
+- [`examples/christmas-card-web-form.json`](examples/christmas-card-web-form.json): a public n8n form where visitors write a message, pick a style and see their card on the next screen.
+- [`examples/ai-design-assistant-chat.json`](examples/ai-design-assistant-chat.json): an AI Agent with Zandovi as its tools, which picks a template, writes the texts and returns the image in the chat.
+- [`examples/instagram-facebook-daily-post.json`](examples/instagram-facebook-daily-post.json): a daily post from a Google Sheets content calendar, rendered as JPEG and published to Instagram and a Facebook Page.
+- [`examples/team-celebrations-slack.json`](examples/team-celebrations-slack.json): birthday and work-anniversary cards for the team, posted to a Slack channel every morning.
 
 The n8n.io template links are added after the node is verified by n8n.
 

@@ -1,0 +1,265 @@
+{
+  "name": "Zandovi: birthday and work-anniversary cards posted to Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "5b0c6d85-f560-5c6a-b6b1-a074d7938195",
+      "name": "Every day at 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "66738027-66aa-51b1-942a-53c203de85b8",
+              "name": "slackChannelId",
+              "value": "C0123456789",
+              "type": "string"
+            },
+            {
+              "id": "3e2de211-3cef-5a67-a71b-c5b994cdb0e8",
+              "name": "signature",
+              "value": "With love, the whole team",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "5b313d99-e60b-5ad6-a39d-267846add7a4",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "birthday-team-celebration",
+        "reuseExisting": true
+      },
+      "id": "c5c5a90e-3f0f-5acc-ba61-712fdba11a78",
+      "name": "Card template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "1b045f4b-2509-5f2d-a27e-a52449d0e1bc",
+      "name": "Employees",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds today's birthdays and work anniversaries (in the workflow's time zone).\n// Dates in the sheet: YYYY-MM-DD. A 29 February date is celebrated on 28 February in other years.\nconst s = $('Settings').first().json;\nconst templateId = $('Card template').first().json.id;\nconst today = $today;\nconst isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;\n\nconst matchesToday = (value) => {\n  const m = String(value || '').trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);\n  if (!m) return null;\n  let [, year, month, day] = m.map(Number);\n  if (month === 2 && day === 29 && !isLeap(today.year)) day = 28;\n  return month === today.month && day === today.day ? year : null;\n};\n\nconst ordinalYears = (n) => `${n} YEAR${n === 1 ? '' : 'S'} WITH US`;\nconst out = [];\n\n$input.all().forEach(({ json: e }, index) => {\n  const name = String(e.name || '').trim();\n  if (!name) return;\n  const firstName = name.split(/\\s+/)[0];\n  const mention = e.slack_user_id ? `<@${e.slack_user_id}>` : `*${name}*`;\n  const photo = String(e.photo_url || '').trim() || undefined; // empty: the template's balloons photo\n\n  if (matchesToday(e.birthday) !== null) {\n    out.push({\n      json: {\n        name,\n        templateId,\n        variables: {\n          occasion: 'HAPPY BIRTHDAY',\n          name,\n          message: `Wishing you a fantastic year ahead, ${firstName}. Thank you for the energy and kindness you bring to the team every day!`,\n          signature: s.signature,\n          photo,\n        },\n        slackText: `:birthday: Happy birthday, ${mention}! Drop your wishes in the thread.`,\n        fileName: `birthday-${firstName.toLowerCase()}`,\n      },\n      pairedItem: { item: index },\n    });\n  }\n\n  const startYear = matchesToday(e.start_date);\n  const years = startYear === null ? 0 : today.year - startYear;\n  if (years >= 1) {\n    out.push({\n      json: {\n        name,\n        templateId,\n        variables: {\n          occasion: ordinalYears(years),\n          name,\n          message: `${years} year${years === 1 ? '' : 's'} of great ideas and teamwork. Thank you for everything, ${firstName}!`,\n          signature: s.signature,\n          photo,\n        },\n        slackText: `:tada: ${mention} joined us ${years} year${years === 1 ? '' : 's'} ago today. Thank you!`,\n        fileName: `anniversary-${firstName.toLowerCase()}`,\n      },\n      pairedItem: { item: index },\n    });\n  }\n});\n\n// No celebrations today: the workflow stops here.\nreturn out;"
+      },
+      "id": "d83998f2-4ded-5c9e-b70f-33ccc5069419",
+      "name": "Who celebrates today",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "generate",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.templateId }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ $json.variables }}",
+        "delivery": "binary",
+        "format": "png",
+        "options": {
+          "fileName": "={{ $json.fileName }}"
+        },
+        "binaryPropertyName": "data"
+      },
+      "id": "885d6ac6-fed5-56e6-85ff-10680a105997",
+      "name": "Render card",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "upload",
+        "binaryPropertyName": "data",
+        "options": {
+          "channelId": "={{ $('Settings').first().json.slackChannelId }}",
+          "initialComment": "={{ $('Who celebrates today').item.json.slackText }}",
+          "fileName": "={{ $('Who celebrates today').item.json.fileName }}.png",
+          "title": "={{ $('Who celebrates today').item.json.variables.occasion }}: {{ $('Who celebrates today').item.json.name }}"
+        }
+      },
+      "id": "ce3eb70b-a331-56a3-89f9-e5c18641de79",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Birthday and work-anniversary cards in Slack\n\nEvery morning this checks the team list, renders a card with **Zandovi** for each birthday and work anniversary, and posts it to a Slack channel.\n\n**Sheet columns:** `name`, `birthday` and `start_date` (both YYYY-MM-DD), `photo_url` (optional, a public https image) and `slack_user_id` (optional, for an @mention).\n\n**Setup**\n1. Add a **Zandovi API** credential (API key with `templates:read`, `templates:write`, `render`) to **Card template** and **Render card**.\n2. Pick the sheet in **Employees**, then put the channel ID in **Settings**.\n3. Add a **Slack** credential: a bot with the `files:write` and `chat:write` scopes, invited to the channel.\n\nEvery card is one render from your Zandovi plan; days with no celebrations render nothing.",
+        "height": 520,
+        "width": 600,
+        "color": 4
+      },
+      "id": "5b1a4ce1-075a-5ef0-beed-156a3470000a",
+      "name": "Sticky overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### The template\n**Card template** copies the *Team Celebration Card* from the Zandovi library into your account the first time, then reuses that copy. It has a round photo, an occasion line (\"HAPPY BIRTHDAY\" or \"5 YEARS WITH US\"), the name, a message and a signature, and long names and messages shrink to fit.\n\nA team member without `photo_url` gets the card's default balloons photo. Edit the copy in the Zandovi designer to change colours or add your logo; the workflow keeps finding it.",
+        "height": 360,
+        "width": 460,
+        "color": 6
+      },
+      "id": "251e0180-f294-5373-94d6-d8c24c1d6609",
+      "name": "Sticky template",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 9:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Card template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Card template": {
+      "main": [
+        [
+          {
+            "node": "Employees",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Employees": {
+      "main": [
+        [
+          {
+            "node": "Who celebrates today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Who celebrates today": {
+      "main": [
+        [
+          {
+            "node": "Render card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render card": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

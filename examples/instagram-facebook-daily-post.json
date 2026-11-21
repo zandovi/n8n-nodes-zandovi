@@ -1,0 +1,473 @@
+{
+  "name": "Zandovi: daily Instagram and Facebook post from a Google Sheets content calendar",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "id": "bcd3a48d-15e4-5cd7-91dd-f38060821ee1",
+      "name": "Every day at 10:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2ffe7cf-f47e-5ac4-af0f-011ce849a25a",
+              "name": "instagramAccountId",
+              "value": "17841400000000000",
+              "type": "string"
+            },
+            {
+              "id": "d7ec7d95-0c9a-583b-989b-d07ca2d15427",
+              "name": "facebookPageId",
+              "value": "100000000000000",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "05ad9c19-83a6-5766-b51d-3ff85eab72d8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "christmas-holiday-sale",
+        "reuseExisting": true
+      },
+      "id": "b4fc3ab5-8b1b-573e-a91a-b6ab8ed00813",
+      "name": "Post template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "63575264-9363-56ef-8d55-f628434e5ebd",
+      "name": "Content calendar",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cfff65bf-d739-57d4-8849-dd167be84432",
+              "leftValue": "={{ $json.date }}",
+              "rightValue": "={{ $today.toFormat('yyyy-MM-dd') }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "884ace96-5bb2-542b-b0c2-23af34077f55",
+              "leftValue": "={{ $json.posted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "426baeb6-d46f-508f-965c-9c52e9e30567",
+      "name": "Due today",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "generate",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Post template').first().json.id }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ {\n  eyebrow: $json.eyebrow,\n  discount: $json.discount,\n  subline: $json.subline,\n  promo_code: $json.promo_code,\n  terms: $json.terms,\n  background_photo: $json.photo_url\n} }}",
+        "delivery": "link",
+        "format": "jpeg",
+        "options": {
+          "quality": 92,
+          "expiresInDays": 2
+        }
+      },
+      "id": "b704f7f7-8997-54e1-8aba-98ae125d877b",
+      "name": "Render post",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "={{ $('Settings').first().json.instagramAccountId }}",
+        "edge": "media",
+        "options": {
+          "queryParameters": {
+            "parameter": [
+              {
+                "name": "image_url",
+                "value": "={{ $json.url }}"
+              },
+              {
+                "name": "caption",
+                "value": "={{ $('Due today').item.json.caption }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d37c18ab-cdf3-514a-8362-0e48166dc1af",
+      "name": "Instagram: upload image",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      },
+      "id": "b29bff1a-c8c7-5394-983d-218d6f82cf7f",
+      "name": "Wait for Instagram",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1560,
+        200
+      ],
+      "webhookId": "87443699-3953-513f-8d7d-93711e673d5b"
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "={{ $('Settings').first().json.instagramAccountId }}",
+        "edge": "media_publish",
+        "options": {
+          "queryParameters": {
+            "parameter": [
+              {
+                "name": "creation_id",
+                "value": "={{ $('Instagram: upload image').item.json.id }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ea40cb89-46fd-5e2b-9aa4-dfb4066672b4",
+      "name": "Instagram: publish",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpRequestMethod": "POST",
+        "graphApiVersion": "v23.0",
+        "node": "={{ $('Settings').first().json.facebookPageId }}",
+        "edge": "photos",
+        "options": {
+          "queryParameters": {
+            "parameter": [
+              {
+                "name": "url",
+                "value": "={{ $('Render post').item.json.url }}"
+              },
+              {
+                "name": "message",
+                "value": "={{ $('Due today').item.json.caption }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ba18b1a5-4274-5e2c-aa30-950929a1e156",
+      "name": "Facebook Page: post photo",
+      "type": "n8n-nodes-base.facebookGraphApi",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $('Due today').item.json.row_number }}",
+            "posted": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "posted",
+              "displayName": "posted",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5d085d7b-8fa7-5d54-8e6a-fcc7b7a69dce",
+      "name": "Mark as posted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Daily Instagram and Facebook post from a content calendar\n\nEvery morning this reads today's row from a Google Sheet, renders the post with **Zandovi** and publishes it to Instagram and your Facebook Page. The example uses the *Holiday Sale Poster* (1080×1350, Instagram's 4:5 portrait size).\n\n**Sheet columns:** `date` (YYYY-MM-DD, formatted as plain text), `eyebrow`, `discount`, `subline`, `promo_code`, `terms`, `photo_url` (optional, a public https image), `caption` and `posted`. Leave a cell empty to keep the template's default text.\n\n**Setup**\n1. Add a **Zandovi API** credential (`templates:read`, `templates:write`, `render`).\n2. Pick the sheet in **Content calendar** and **Mark as posted**.\n3. Put your Instagram account ID and Facebook Page ID in **Settings**, and add a **Facebook Graph API** credential to the three Meta nodes.",
+        "height": 520,
+        "width": 640,
+        "color": 4
+      },
+      "id": "2a80b4ca-9c93-56d1-9b1f-1761a36c36c4",
+      "name": "Sticky overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Meta requirements\n- Instagram must be a **Business or Creator** account linked to a Facebook Page. Use a Page access token with `instagram_content_publish`, `pages_manage_posts` and `pages_read_engagement`.\n- Instagram accepts **JPEG only**, so Render post uses JPEG. Instagram downloads the image from the Zandovi share link, which stays valid for 2 days.\n- Tokens from the Graph API Explorer expire after about 60 days. Use a long-lived token, or a System User token from Meta Business Settings.",
+        "height": 400,
+        "width": 520,
+        "color": 6
+      },
+      "id": "2813f032-ba9f-5287-9fa6-4c9969803a92",
+      "name": "Sticky meta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        -300
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 10:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Post template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post template": {
+      "main": [
+        [
+          {
+            "node": "Content calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content calendar": {
+      "main": [
+        [
+          {
+            "node": "Due today",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Due today": {
+      "main": [
+        [
+          {
+            "node": "Render post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render post": {
+      "main": [
+        [
+          {
+            "node": "Instagram: upload image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Facebook Page: post photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram: upload image": {
+      "main": [
+        [
+          {
+            "node": "Wait for Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Instagram": {
+      "main": [
+        [
+          {
+            "node": "Instagram: publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Instagram: publish": {
+      "main": [
+        [
+          {
+            "node": "Mark as posted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

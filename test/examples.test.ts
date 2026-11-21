@@ -4,6 +4,12 @@ import { Zandovi } from '../nodes/Zandovi/Zandovi.node';
 import certificateExample from '../examples/certificate-pdf-from-sheets.json';
 import couponExample from '../examples/coupon-per-new-customer.json';
 import ogExample from '../examples/og-image-per-blog-post.json';
+import christmasCardsExample from '../examples/christmas-cards-clients-employees.json';
+import voucherExample from '../examples/christmas-gift-vouchers.json';
+import cardFormExample from '../examples/christmas-card-web-form.json';
+import assistantExample from '../examples/ai-design-assistant-chat.json';
+import socialExample from '../examples/instagram-facebook-daily-post.json';
+import celebrationsExample from '../examples/team-celebrations-slack.json';
 import readme from '../README.md?raw';
 
 const ZANDOVI_TYPE = '@zandovi/n8n-nodes-zandovi.zandovi';
@@ -68,7 +74,17 @@ function stickyText(workflow: Workflow): string {
 
 /** The only repository a mirrored file may name, and the hosts it may mention. */
 const PUBLIC_REPOSITORY = 'zandovi/n8n-nodes-zandovi';
-const ALLOWED_HOSTS = ['zandovi.com', 'n8n.io', 'npmjs.com', 'github.com', 'example.com', 'localhost'];
+const ALLOWED_HOSTS = [
+	'zandovi.com',
+	'n8n.io',
+	'npmjs.com',
+	'github.com',
+	'example.com',
+	'localhost',
+	// Public services the scenario examples call.
+	'resend.com',
+	'facebook.com',
+];
 const REPOSITORY_WORDS = new Set(['the', 'a', 'an', 'public', 'source', 'this', 'its', 'your', 'same', 'git', 'github']);
 
 /** Repository and host references in a mirrored file that are not on the allowlist above. */
@@ -386,5 +402,170 @@ describe('README accuracy (QA pass 2)', () => {
 		const library = section('### Create From Library');
 		expect(library).toMatch(/your own projects/);
 		expect(library).toMatch(/shared by another member.*`403`/);
+	});
+});
+
+/** Scenario examples: Christmas cards, vouchers, a card form, an AI assistant, social posting and Slack celebrations. */
+const ZANDOVI_TOOL_TYPE = '@zandovi/n8n-nodes-zandovi.zandoviTool';
+const SCENARIO_TYPES = new Set([
+	...BUILT_IN_TYPES,
+	'n8n-nodes-base.manualTrigger',
+	'n8n-nodes-base.scheduleTrigger',
+	'n8n-nodes-base.formTrigger',
+	'n8n-nodes-base.form',
+	'n8n-nodes-base.googleSheets',
+	'n8n-nodes-base.filter',
+	'n8n-nodes-base.code',
+	'n8n-nodes-base.switch',
+	'n8n-nodes-base.emailSend',
+	'n8n-nodes-base.extractFromFile',
+	'n8n-nodes-base.facebookGraphApi',
+	'n8n-nodes-base.wait',
+	'n8n-nodes-base.slack',
+	'@n8n/n8n-nodes-langchain.chatTrigger',
+	'@n8n/n8n-nodes-langchain.agent',
+	'@n8n/n8n-nodes-langchain.lmChatAnthropic',
+	'@n8n/n8n-nodes-langchain.memoryBufferWindow',
+]);
+const SCENARIOS: Record<string, unknown> = {
+	'christmas-cards-clients-employees.json': christmasCardsExample,
+	'christmas-gift-vouchers.json': voucherExample,
+	'christmas-card-web-form.json': cardFormExample,
+	'ai-design-assistant-chat.json': assistantExample,
+	'instagram-facebook-daily-post.json': socialExample,
+	'team-celebrations-slack.json': celebrationsExample,
+};
+/** Parameters n8n adds to a node used as an AI Agent tool. */
+const TOOL_PARAMETERS = new Set(['descriptionType', 'toolDescription']);
+
+type Connections = Record<string, Record<string, Array<Array<{ node: string }>>>>;
+
+describe.each(Object.keys(SCENARIOS))('scenario example %s', (file) => {
+	const workflow = SCENARIOS[file] as Workflow;
+	const zandoviNodes = workflow.nodes.filter(
+		(node) => node.type === ZANDOVI_TYPE || node.type === ZANDOVI_TOOL_TYPE,
+	);
+
+	it('uses only the Zandovi node and built-in n8n nodes, with no credentials and unique names', () => {
+		for (const node of workflow.nodes) {
+			expect(
+				node.type === ZANDOVI_TYPE || node.type === ZANDOVI_TOOL_TYPE || SCENARIO_TYPES.has(node.type),
+				`${node.name}: ${node.type}`,
+			).toBe(true);
+			expect(node.credentials, `${node.name} ships without credentials`).toBeUndefined();
+		}
+		const names = workflow.nodes.map((node) => node.name);
+		expect(new Set(names).size).toBe(names.length);
+	});
+
+	it('connects only nodes that exist, and every non-sticky node is connected', () => {
+		const names = new Set(workflow.nodes.map((node) => node.name));
+		const connected = new Set<string>();
+		for (const [from, kinds] of Object.entries(workflow.connections as unknown as Connections)) {
+			expect(names.has(from), from).toBe(true);
+			connected.add(from);
+			for (const target of Object.values(kinds).flat(2)) {
+				expect(names.has(target.node), target.node).toBe(true);
+				connected.add(target.node);
+			}
+		}
+		for (const node of workflow.nodes) {
+			if (node.type !== 'n8n-nodes-base.stickyNote') expect(connected.has(node.name), node.name).toBe(true);
+		}
+	});
+
+	it('gives every Zandovi node only parameters its operation defines, with valid option values', () => {
+		expect(zandoviNodes.length).toBeGreaterThan(0);
+		for (const node of zandoviNodes) {
+			expect(node.typeVersion).toBe(1);
+			const { resource, operation } = node.parameters as { resource: string; operation: string };
+			const defined = propertiesFor(resource, operation);
+			for (const [name, value] of Object.entries(node.parameters)) {
+				if (node.type === ZANDOVI_TOOL_TYPE && TOOL_PARAMETERS.has(name)) continue;
+				const property = defined.find((candidate) => candidate.name === name);
+				expect(property, `${node.name}: unknown parameter ${name}`).toBeDefined();
+				if (property?.type === 'options' && property.options && !String(value).startsWith('=')) {
+					expect(
+						property.options.map((option) => (option as { value: unknown }).value),
+						`${node.name}.${name}`,
+					).toContain(value);
+				}
+				if (property?.type === 'collection') {
+					const known = (property.options ?? []).map((option) => (option as { name: string }).name);
+					for (const key of Object.keys(value as object)) expect(known, `${node.name}.${name}.${key}`).toContain(key);
+				}
+			}
+		}
+	});
+
+	it('renders a library copy by ID in every Generate, so no user has to pick or build a template', () => {
+		for (const node of zandoviNodes.filter((candidate) => candidate.parameters.operation === 'generate')) {
+			const templateId = node.parameters.templateId as { mode: string; value: string };
+			expect(templateId.mode, node.name).toBe('id');
+			expect(templateId.value, node.name).toMatch(/^=\{\{.*\}\}$/s);
+			expect(node.parameters.variablesInput, node.name).toBe('json');
+		}
+	});
+
+	it('carries sticky notes naming the API key scopes', () => {
+		const text = stickyText(workflow);
+		expect(text).toMatch(/templates:read/);
+		expect(text).toMatch(/\brender\b/);
+		if (zandoviNodes.some((node) => node.parameters.operation === 'createFromLibrary'))
+			expect(text).toMatch(/templates:write/);
+	});
+
+	it('names no repository but the public one and no host off the allowlist', () => {
+		const text = JSON.stringify(workflow, null, 1).replace(/\\n/g, '\n');
+		expect(foreignReferences(text)).toEqual([]);
+	});
+});
+
+describe('scenario example specifics', () => {
+	it('Christmas cards: library copies run once, test mode skips the sheet write-back, all senders converge', () => {
+		const workflow = christmasCardsExample as unknown as Workflow;
+		const copies = workflow.nodes.filter((node) => node.parameters.operation === 'createFromLibrary');
+		expect(copies.map((node) => node.parameters.libraryTemplateId).sort()).toEqual([
+			'christmas-little-tree',
+			'christmas-ornament-trio',
+		]);
+		for (const node of copies) expect((node as { executeOnce?: boolean }).executeOnce).toBe(true);
+		const connections = workflow.connections as unknown as Connections;
+		for (const sender of ['Send with Gmail', 'Send with SMTP', 'Send with Resend'])
+			expect(connections[sender].main[0][0].node).toBe('Skip in test mode');
+		expect(connections['Skip in test mode'].main[0][0].node).toBe('Mark as sent');
+	});
+
+	it('Gift vouchers: codes are written to the sheet before the voucher is rendered and sent', () => {
+		const connections = (voucherExample as unknown as Workflow).connections as unknown as Connections;
+		expect(connections['Assign codes'].main[0][0].node).toBe('Save codes to sheet');
+		expect(connections['Save codes to sheet'].main[0][0].node).toBe('Render voucher');
+	});
+
+	it('Slack celebrations: the library Team Celebration Card is copied once and rendered by ID with JSON variables', () => {
+		const workflow = celebrationsExample as unknown as Workflow;
+		const copy = workflow.nodes.find((node) => node.name === 'Card template')! as WorkflowNode & { executeOnce?: boolean };
+		expect(copy.parameters).toMatchObject({
+			resource: 'template',
+			operation: 'createFromLibrary',
+			libraryTemplateId: 'birthday-team-celebration',
+			reuseExisting: true,
+		});
+		expect(copy.executeOnce).toBe(true);
+		const connections = workflow.connections as unknown as Connections;
+		expect(connections['Settings'].main[0][0].node).toBe('Card template');
+		expect(connections['Card template'].main[0][0].node).toBe('Employees');
+		const code = workflow.nodes.find((node) => node.name === 'Who celebrates today')!;
+		expect(String(code.parameters.jsCode)).toContain("$('Card template').first().json.id");
+		const render = workflow.nodes.find((node) => node.name === 'Render card')!;
+		expect(render.parameters).toMatchObject({
+			templateId: { __rl: true, mode: 'id', value: '={{ $json.templateId }}' },
+			variablesInput: 'json',
+		});
+	});
+
+	it('Instagram: renders JPEG, the only format Instagram accepts', () => {
+		const render = (socialExample as unknown as Workflow).nodes.find((node) => node.name === 'Render post')!;
+		expect(render.parameters).toMatchObject({ delivery: 'link', format: 'jpeg' });
 	});
 });

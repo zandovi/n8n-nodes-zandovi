@@ -1,0 +1,547 @@
+{
+  "name": "Zandovi: Christmas gift vouchers with unique codes, emailed to every client",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c13d9014-d135-535f-a253-be2b198039c3",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "54e15ba5-b873-55cb-af71-a0208aad1852",
+              "name": "testMode",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "4d959517-9dff-5f0a-b795-27b26f965c6c",
+              "name": "testEmail",
+              "value": "you@example.com",
+              "type": "string"
+            },
+            {
+              "id": "7568c03b-f45a-5608-b7bb-b81d6dfaae8a",
+              "name": "brand",
+              "value": "NORTHWIND STUDIO",
+              "type": "string"
+            },
+            {
+              "id": "7e724b04-65b1-52d0-8694-9419932ae116",
+              "name": "value",
+              "value": "$50",
+              "type": "string"
+            },
+            {
+              "id": "66b1447f-ac6a-5114-bb29-79f1e9a244fd",
+              "name": "headline",
+              "value": "Christmas\nGift Voucher",
+              "type": "string"
+            },
+            {
+              "id": "3f43d633-104b-5f3f-9bcd-38ed7243c96f",
+              "name": "sender",
+              "value": "Northwind Studio",
+              "type": "string"
+            },
+            {
+              "id": "70a803f5-8a47-5a40-be9c-61623adf705b",
+              "name": "terms",
+              "value": "Valid in store and online until 31 January. One use per code.",
+              "type": "string"
+            },
+            {
+              "id": "f95c6a2f-49ad-5527-974f-7f021914439f",
+              "name": "codePrefix",
+              "value": "XMAS",
+              "type": "string"
+            },
+            {
+              "id": "38111a64-4faa-5855-8971-d76dfed37d05",
+              "name": "subject",
+              "value": "A Christmas gift from Northwind Studio",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "fa5195fb-7bf5-51e7-a52c-ab36909c921f",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "christmas-gift-voucher",
+        "reuseExisting": true
+      },
+      "id": "70264833-e48b-55c1-a080-6de285e4e9da",
+      "name": "Voucher template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "options": {}
+      },
+      "id": "a52e1813-f27b-58c3-897f-7d3e97da82fb",
+      "name": "Read clients",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "68e1fc96-9059-5f0a-8a34-bc886f13c958",
+              "leftValue": "={{ $json.sent }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "36e8aa57-7d50-590b-b6e8-bd9d40bedcb9",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3194be7b-b67c-5c9c-8240-58e0b25314ee",
+      "name": "Not sent yet",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keeps a code already in the sheet, otherwise makes a new one such as XMAS-7KQ4-P9.\n// The alphabet leaves out 0/O and 1/I so codes are easy to type.\nconst s = $('Settings').first().json;\nconst ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';\nconst randomChars = (n) => {\n  const bytes = new Uint8Array(n);\n  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);\n  else for (let i = 0; i < n; i++) bytes[i] = Math.floor(Math.random() * 256);\n  return Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');\n};\n\nlet rows = $input.all();\nif (s.testMode) rows = rows.slice(0, 3);\n\nreturn rows.map(({ json: r }, index) => {\n  const code = String(r.voucher_code || '').trim() || `${s.codePrefix}-${randomChars(4)}-${randomChars(2)}`;\n  return {\n    json: {\n      name: r.name,\n      email: r.email,\n      to: s.testMode ? s.testEmail : r.email,\n      code,\n      variables: {\n        brand: s.brand,\n        headline: s.headline,\n        value: r.value || s.value,\n        recipient: r.name,\n        sender: s.sender,\n        code,\n        terms: s.terms,\n      },\n    },\n    pairedItem: { item: index },\n  };\n});"
+      },
+      "id": "f3701e84-7a6d-504a-a674-36bd3367714f",
+      "name": "Assign codes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $json.email }}",
+            "voucher_code": "={{ $json.code }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "voucher_code",
+              "displayName": "voucher_code",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5aa6dc0b-ce4e-597a-aa1c-e9f187ac1bfd",
+      "name": "Save codes to sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "generate",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Voucher template').first().json.id }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ $('Assign codes').item.json.variables }}",
+        "delivery": "binary",
+        "format": "png",
+        "options": {
+          "fileName": "=gift-voucher-{{ $('Assign codes').item.json.code.toLowerCase() }}"
+        },
+        "binaryPropertyName": "data"
+      },
+      "id": "1d248fba-078e-510e-a2c2-d6c4e193ae4d",
+      "name": "Render voucher",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Assign codes').item.json.to }}",
+        "subject": "={{ $('Settings').first().json.subject }}",
+        "emailType": "html",
+        "message": "=<p>Hi {{ $('Assign codes').item.json.name }},</p><p>Thank you for being with us this year. Here is a little Christmas gift: a {{ $('Assign codes').item.json.variables.value }} voucher with the code <b>{{ $('Assign codes').item.json.code }}</b>. The voucher is attached.</p><p>Merry Christmas!<br>{{ $('Settings').first().json.sender }}</p>",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Settings').first().json.sender }}",
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "data"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a699b131-de5b-5c62-835c-d5dda69f2deb",
+      "name": "Email voucher",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c5a92082-417a-598d-93ca-7134c3a94d11",
+              "leftValue": "={{ $('Settings').first().json.testMode }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7241e783-7efc-5a0f-bf89-ce65cd6eb6c3",
+      "name": "Skip in test mode",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $('Assign codes').item.json.email }}",
+            "sent": "={{ $now.toISODate() }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sent",
+              "displayName": "sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "65b622f8-42b5-5c4c-8437-1c33b6a93d6f",
+      "name": "Mark as sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Christmas gift vouchers with unique codes\n\nGives every client a voucher with **their own code**, renders it with **Zandovi** and emails it with Gmail.\n\n**Setup**\n1. Add a **Zandovi API** credential (`templates:read`, `templates:write`, `render`).\n2. Make a Google Sheet with the columns `name`, `email`, `value` (optional, overrides the default amount), `voucher_code` and `sent`. Pick it in all three Google Sheets nodes.\n3. Fill in **Settings** and connect a Gmail credential.\n4. Run with `testMode` on (3 vouchers to `testEmail`), then turn it off.",
+        "height": 420,
+        "width": 600,
+        "color": 4
+      },
+      "id": "0470324d-2b8d-53d5-b55f-f909f4875907",
+      "name": "Sticky overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Codes are saved before anything is sent\n**Save codes to sheet** writes each code back to the sheet first. Import the `voucher_code` column into your shop before you send: Shopify (Discounts → bulk codes), WooCommerce coupons or Stripe promotion codes.\n\nA code already in the sheet is reused, so running the workflow again never changes a code. Rows with a date in `sent` are skipped.",
+        "height": 380,
+        "width": 500,
+        "color": 6
+      },
+      "id": "6fe92762-9bba-51cd-a123-f48f6759001c",
+      "name": "Sticky codes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1060,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Voucher template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Voucher template": {
+      "main": [
+        [
+          {
+            "node": "Read clients",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read clients": {
+      "main": [
+        [
+          {
+            "node": "Not sent yet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not sent yet": {
+      "main": [
+        [
+          {
+            "node": "Assign codes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign codes": {
+      "main": [
+        [
+          {
+            "node": "Save codes to sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save codes to sheet": {
+      "main": [
+        [
+          {
+            "node": "Render voucher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render voucher": {
+      "main": [
+        [
+          {
+            "node": "Email voucher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email voucher": {
+      "main": [
+        [
+          {
+            "node": "Skip in test mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip in test mode": {
+      "main": [
+        [
+          {
+            "node": "Mark as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

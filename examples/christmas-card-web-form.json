@@ -1,0 +1,194 @@
+{
+  "name": "Zandovi: Christmas card generator form (visitors make and download their own card)",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Make your own Christmas card",
+        "formDescription": "Fill in three lines, choose a style and get your card in a few seconds.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "To",
+              "placeholder": "e.g. Grandma Helen",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "placeholder": "e.g. Thank you for the cookies and all the love. See you on the 24th!",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "From",
+              "placeholder": "e.g. Tom, Ola & the kids",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Style",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Ornaments"
+                  },
+                  {
+                    "option": "Night forest"
+                  },
+                  {
+                    "option": "Little tree"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Make my card",
+          "appendAttribution": false
+        }
+      },
+      "id": "32d8732d-e4df-559e-8548-da51ef993bde",
+      "name": "Card form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "280948e5-acf2-5fc3-bfcd-9525cf9280ac"
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "={{ { 'Ornaments': 'christmas-ornament-trio', 'Night forest': 'christmas-geometric-forest', 'Little tree': 'christmas-little-tree' }[$json.Style] || 'christmas-ornament-trio' }}",
+        "reuseExisting": true
+      },
+      "id": "7b808509-034b-5cfc-b6fb-ef8b9c14e383",
+      "name": "Card template for style",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "generate",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ {\n  eyebrow: 'FOR ' + $('Card form').item.json.To.trim().toUpperCase().slice(0, 30),\n  headline: 'Merry\\nChristmas',\n  message: $('Card form').item.json.Message.trim().slice(0, 140),\n  signature: '— ' + $('Card form').item.json.From.trim().slice(0, 40)\n} }}",
+        "delivery": "link",
+        "format": "png",
+        "options": {
+          "expiresInDays": 7
+        }
+      },
+      "id": "693b5f0c-dda3-5762-84a7-aae41a1dbcdb",
+      "name": "Render card",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "=<h2>Your card is ready 🎄</h2><img src=\"{{ $json.url }}\" alt=\"Your Christmas card\" style=\"width:100%;border-radius:12px\"><p><a href=\"{{ $json.url }}\" target=\"_blank\">Open or download your card</a>. The link works for 7 days.</p>"
+      },
+      "id": "f38f9ef2-ef0d-52db-9d2b-dfe113d2d11c",
+      "name": "Show the card",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        720,
+        300
+      ],
+      "webhookId": "93f0a098-ac7d-5e41-b6d6-6e5e4ab6d3b1"
+    },
+    {
+      "parameters": {
+        "content": "## Christmas card generator for your website\n\nVisitors fill in a short form and get a personalised card on the next screen, rendered by **Zandovi**. It works as a lead magnet or a little holiday gift, with no email setup.\n\n**Setup**\n1. Add a **Zandovi API** credential (`templates:read`, `templates:write`, `render`) to both Zandovi nodes.\n2. Activate the workflow and share the form's **Production URL**, or embed it on your site.\n\nThe three styles are Christmas cards from the Zandovi library, copied into your account on first use. Texts are shortened to fit the card.",
+        "height": 400,
+        "width": 520,
+        "color": 4
+      },
+      "id": "5b04df2e-0b4e-5c3d-9844-78e8c7410079",
+      "name": "Sticky overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Every card is one render\nA public form can be used by anyone, and each card counts against your Zandovi plan. Add **Basic Auth** in the form options, or put a Google Sheets or Data Table counter in front if you want a daily cap.\n\nTo also collect emails, add an Email field to the form and append each submission to a sheet.",
+        "height": 330,
+        "width": 420,
+        "color": 3
+      },
+      "id": "93595e1c-3b41-56b0-88d4-be7ac2a54be3",
+      "name": "Sticky cost",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -200
+      ]
+    }
+  ],
+  "connections": {
+    "Card form": {
+      "main": [
+        [
+          {
+            "node": "Card template for style",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Card template for style": {
+      "main": [
+        [
+          {
+            "node": "Render card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render card": {
+      "main": [
+        [
+          {
+            "node": "Show the card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
