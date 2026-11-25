@@ -1,7 +1,7 @@
 {
 	"name": "@zandovi/n8n-nodes-zandovi",
-	"version": "0.1.3",
-	"description": "n8n node for Zandovi: render image templates with variables, upload images and run batch jobs.",
+	"version": "0.2.0",
+	"description": "n8n node for Zandovi: render image and video templates with variables, upload images and media, and run batch jobs.",
 	"license": "MIT",
 	"homepage": "https://docs.zandovi.com/integrations/n8n/",
 	"keywords": [
@@ -11,6 +11,7 @@
 		"n8n-community-node",
 		"zandovi",
 		"image-generation",
+		"video-generation",
 		"image-api",
 		"dynamic-images",
 		"image-templates",

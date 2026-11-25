@@ -39,6 +39,8 @@ export interface ZandoviRequest extends RequestLabels {
 	headers?: IDataObject;
 	/** Set for a binary response (`arraybuffer`); JSON otherwise. */
 	encoding?: IHttpRequestOptions['encoding'];
+	/** Return a 3xx answer (its `Location` header) instead of failing; for endpoints that redirect to a file. */
+	acceptRedirect?: boolean;
 }
 
 export interface ZandoviResponse {
@@ -106,7 +108,7 @@ function throwIfCancelled(context: IExecuteFunctions | ILoadOptionsFunctions): v
 }
 
 /** Waits `ms`, ending early and throwing when the execution is cancelled. */
-async function cancellableSleep(
+export async function cancellableSleep(
 	context: IExecuteFunctions | ILoadOptionsFunctions,
 	ms: number,
 ): Promise<void> {
@@ -175,6 +177,8 @@ export async function zandoviRequest(
 		const headers = response.headers ?? {};
 		if (statusCode >= 200 && statusCode < 300) return { statusCode, headers, body: response.body };
 		if (statusCode < 400) {
+			if (request.acceptRedirect && statusCode >= 300)
+				return { statusCode, headers, body: response.body };
 			throw zandoviError(this.getNode(), {
 				message: REDIRECT_MESSAGE,
 				status: statusCode,

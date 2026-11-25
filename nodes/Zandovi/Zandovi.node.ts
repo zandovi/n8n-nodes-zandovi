@@ -10,12 +10,23 @@ import { templateResource } from './resources/template';
 import type { ZandoviResource } from './shared/operations';
 import { imageResource } from './resources/image';
 import { batchJobResource } from './resources/batchJob';
+import { videoResource } from './resources/video';
+import {
+	getVideoMedia,
+	getVideoTemplates,
+	getVideoTemplateVariables,
+} from './resources/video/options';
 import { buildProperties, executeItems } from './shared/operations';
 import { getProjects, searchTemplates } from './shared/templateLocator';
 import { getTemplateVariables } from './shared/variablesMapper';
 
 // Each resource lives in its own folder under resources/ and is listed here.
-const resources: ZandoviResource[] = [templateResource, imageResource, batchJobResource];
+const resources: ZandoviResource[] = [
+	templateResource,
+	imageResource,
+	batchJobResource,
+	videoResource,
+];
 
 export class Zandovi implements INodeType {
 	description: INodeTypeDescription = {
@@ -44,9 +55,15 @@ export class Zandovi implements INodeType {
 
 	// The Template locator and Variables mapper (shared/), used by every resource that picks a template.
 	methods = {
-		loadOptions: { getProjects, getLibraryProjects, getLibraryTemplates },
+		loadOptions: {
+			getProjects,
+			getLibraryProjects,
+			getLibraryTemplates,
+			getVideoTemplates,
+			getVideoMedia,
+		},
 		listSearch: { searchTemplates },
-		resourceMapping: { getTemplateVariables },
+		resourceMapping: { getTemplateVariables, getVideoTemplateVariables },
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {

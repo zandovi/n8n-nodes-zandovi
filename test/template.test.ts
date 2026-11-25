@@ -203,9 +203,14 @@ describe('Template resource fields (AC3.1, AC4.1, AC4.2, AC2.13)', () => {
 			'getProjects',
 			'getLibraryProjects',
 			'getLibraryTemplates',
+			'getVideoTemplates',
+			'getVideoMedia',
 		]);
 		expect(Object.keys(methods?.listSearch ?? {})).toEqual(['searchTemplates']);
-		expect(Object.keys(methods?.resourceMapping ?? {})).toEqual(['getTemplateVariables']);
+		expect(Object.keys(methods?.resourceMapping ?? {})).toEqual([
+			'getTemplateVariables',
+			'getVideoTemplateVariables',
+		]);
 	});
 });
 

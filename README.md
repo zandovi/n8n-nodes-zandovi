@@ -1,6 +1,6 @@
 # Zandovi node for n8n
 
-This is an n8n community node for [Zandovi](https://zandovi.com), the image generation API with a real design editor. It renders your Zandovi templates with variable values from your workflow and returns the image as a binary file or a share link, uploads images for templates to use, and runs batch jobs that render many images at once.
+This is an n8n community node for [Zandovi](https://zandovi.com), the image generation API with a real design editor. It renders your Zandovi templates with variable values from your workflow and returns the image as a binary file or a share link, uploads images for templates to use, runs batch jobs that render many images at once, and renders video templates to MP4 with your own clip.
 
 ## Installation
 
@@ -23,6 +23,9 @@ Give the key the scopes the operations you use need:
 | Image: Get Many | `images:read` |
 | Batch Job: Submit | `render` and `templates:read` |
 | Batch Job: Get, Get Items, Get Result, Cancel | `render` |
+| Video: Render | `render` (and `templates:read` to pick a template; `images:write` when the clip is a binary file) |
+| Video: Get Job, Get Result, Cancel | `render` |
+| Video: Upload Media | `images:write` |
 
 A key that lacks a scope fails the operation with a message naming the missing scope.
 
@@ -100,6 +103,25 @@ Inside a **Loop Over Items** loop, keep **Wait for Completion** on, so each pass
 
 Get, Get Items, Get Result and Cancel need the `render` scope.
 
+## Video operations
+
+The **Video** resource renders video templates, which you design in the Zandovi designer: a base clip with overlay designs shown for a time range, and an audio track. The node reads and renders them; creating and editing video templates is done in the designer. A render costs 1 credit per started 2 seconds of output, taken from your API render quota when it is accepted and refunded if the render fails. Your plan caps the output (60 s and 1080p on paid plans; 15 s, 720p and a "Made with Zandovi" badge on Free), and a video longer than the cap is refused with `OUTPUT_TOO_LONG` until you trim it.
+
+**Render** (needs the `render` scope; the template picker needs `templates:read`) renders one video template per input item.
+
+- **Video Template** is a dropdown of your video templates (or an ID from an expression). **Variables** shows one field per overlay variable of the chosen template, like Generate; an empty field uses the template default. The clip has its own **Clip** field instead.
+- **Clip**: **Template Default**, **Library Media** (a READY video of your media library), **URL** (a public `https://` address, at most 500 MB, 10 minutes and 3840×2160; Zandovi probes it before charging anything and does not store it) or **Binary Field**. With a binary field the node uploads the file first (create, send to storage, complete), waits until Zandovi has processed it, and passes its `zandovi://media/<id>` reference.
+- **Wait for Completion** (default on) checks the job every 5 seconds for up to 10 minutes, then outputs the job. With **Download** on (default), the finished MP4 is also put in the binary field named by **Put Output File in Field** (default `data`). With Wait off, Render outputs the submitted job (`jobId`, `status`, `estimatedCredits`, `outputDurationMs`, `statusUrl`) straight away.
+- A **failed** job fails the node with "Video job <id> failed: <code>: <message>" (credits are refunded), or produces an error item with **Continue On Fail**.
+- When the 10 minutes pass first, the node does **not** fail: it outputs the job (status `QUEUED` or `PROCESSING`) with a `hint` to check it later with **Get Job** and fetch the file with **Get Result**. The job keeps running. n8n Cloud plans limit how long an execution may run, so for long renders turn Wait off and use a Wait node, then Get Job.
+- **Options**: **Trim Start** and **Trim End** (seconds; replace the template's clip trim) and **Idempotency Key**. Render sends an `Idempotency-Key` of `n8n-` plus a hash of the workflow, execution, node, run and item (or your own key), so **Retry On Fail** does not charge twice, except for Render used as an **AI Agent** tool in older AI Agent versions (2.x), where a retried tool call can get a new run index, so it renders again and is charged again. A binary clip is uploaded again on a retry and gets a new media ID, so for it only an explicit Idempotency Key is sent.
+
+**Get Job** outputs a job's `status` (`QUEUED`, `PROCESSING`, `COMPLETED` or `FAILED`), `processedPercent`, `outputDurationMs`, `creditsCharged`, `warnings` and, when completed, a `downloadUrl` valid for one hour. **Get Result** downloads a completed job's MP4 into the binary field you name (an MP4 is kept for 30 days; before the render has finished, the node fails with Zandovi's "not ready" message). **Cancel** stops a queued or running job, refunds its credits and outputs the job (`FAILED` with `error.code` `CANCELLED`); a finished job cannot be cancelled. These three need the `render` scope.
+
+**Upload Media** (needs `images:write`) stores a **video** (MP4, MOV or WebM, up to 500 MB) or **audio** (MP3, M4A or WAV, up to 20 MB) file in your media library from a binary field or a public https URL, and outputs the asset plus `reference`, a `zandovi://media/<id>` value for a video template's clip. With **Wait Until Ready** on (default), the node waits up to 10 minutes for processing and outputs the READY asset; a file Zandovi cannot process fails the node with its error code. The node checks the size before sending anything.
+
+An organization may have two video renders queued or running at once; a third fails at once with `VIDEO_CONCURRENCY_LIMIT`, so inside a **Loop Over Items** loop keep Wait for Completion on.
+
 ## Batch completion with a Wait node
 
 For a job that may take longer than your execution may run, let Zandovi call your workflow back instead of waiting in the node:
@@ -140,7 +162,7 @@ Other errors fail the item with a message that says what to fix:
 | `401` | "Invalid or revoked API key. Create one under Settings → API Keys." |
 | `402` | The plan limit that was hit |
 | `403` with `INSUFFICIENT_SCOPE` | "This API key lacks the `<scope>` scope needed for <operation>; create a key that has it" |
-| `404` | "<Template / Batch job / Image> not found, or not visible to this API key's account" |
+| `404` | "<Template / Batch job / Image / Video job / Media> not found, or not visible to this API key's account" |
 | `422` with `IDEMPOTENCY_KEY_REUSED` | "This Idempotency Key was already used with different inputs" |
 | `3xx` | "Zandovi answered with a redirect, which the node does not follow; check the Base URL of the credential" |
 | `5xx` | "Zandovi service error (<status>); retry later" |

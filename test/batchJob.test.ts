@@ -178,7 +178,8 @@ describe('Batch Job resource fields (AC6.1, AC6.10, AC6.11, E28)', () => {
 		expect(field('limit', 'getItems').displayOptions?.show?.returnAll).toEqual([false]);
 		// The archive is never downloaded by the node: Get Result has no ZIP option.
 		const getResultFields = new Zandovi().description.properties.filter((property) =>
-			property.displayOptions?.show?.operation?.includes('getResult'),
+			property.displayOptions?.show?.operation?.includes('getResult') &&
+			property.displayOptions?.show?.resource?.includes('batchJob'),
 		);
 		expect(getResultFields.map((property) => property.name)).toEqual(['jobId']);
 	});
