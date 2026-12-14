@@ -1,0 +1,246 @@
+{
+  "name": "Zandovi: two personalized coupons from one template (batch demo)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "66a742b0-2981-5e45-bbc5-a6cdb4e055ba",
+      "name": "Run the demo",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "template",
+        "operation": "createFromLibrary",
+        "libraryTemplateId": "ecom-store-coupon-percentage",
+        "reuseExisting": true
+      },
+      "id": "b586de68-4819-5588-aac3-a4613a99c2bd",
+      "name": "Coupon template",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Two demo customers. Each object is one row of the batch: its keys are the\n// variable names of the coupon template (the same columns as coupon-batch-demo.csv).\n// Replace this node with Google Sheets, a database or a webhook to use real data.\nconst templateId = $('Coupon template').first().json.id;\n\nconst rows = [\n  {\n    store_name: 'STUDIO NORD',\n    badge_text: 'WELCOME OFFER',\n    discount_value: '20%',\n    offer_text: 'OFF YOUR NEXT ORDER',\n    description: 'A little welcome gift for Anna.',\n    code_label: 'YOUR CODE',\n    coupon_code: 'DEMOANNA20',\n    conditions: 'Min. order $50',\n    expiry_text: 'Valid for 14 days',\n    cta_text: 'Shop now',\n    footer_note: 'Demo only. Code cannot be redeemed.',\n  },\n  {\n    store_name: 'STUDIO NORD',\n    badge_text: 'MEMBER OFFER',\n    discount_value: '15%',\n    offer_text: 'OFF YOUR NEXT ORDER',\n    description: 'Thanks for shopping with us, Marcus.',\n    code_label: 'YOUR CODE',\n    coupon_code: 'DEMOMARC15',\n    conditions: 'Min. order $50',\n    expiry_text: 'Valid for 7 days',\n    cta_text: 'Shop now',\n    footer_note: 'Demo only. Code cannot be redeemed.',\n  },\n];\n\nreturn rows.map((variables) => ({ json: { templateId, variables } }));\n"
+      },
+      "id": "c0427339-992e-5666-85c8-c0e0ecb0de52",
+      "name": "Two customers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "batchJob",
+        "operation": "submit",
+        "templateId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.templateId }}"
+        },
+        "variablesInput": "json",
+        "variablesJson": "={{ $json.variables }}",
+        "format": "png",
+        "waitForCompletion": true,
+        "timeoutMinutes": 10,
+        "options": {
+          "filenamePattern": "{coupon_code}"
+        }
+      },
+      "id": "70510e79-88f2-5c94-bbfd-16d86d3a0fbc",
+      "name": "Render both coupons",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "batchJob",
+        "operation": "getResult",
+        "jobId": "={{ $json.jobId }}"
+      },
+      "id": "a0570a99-63b6-563a-af50-d81e50a776f6",
+      "name": "Get ZIP link",
+      "type": "@zandovi/n8n-nodes-zandovi.zandovi",
+      "typeVersion": 1,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "6cce8ded-af79-5b9b-b9bc-4ba28dc9ee36",
+      "name": "Download ZIP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "decompress",
+        "binaryPropertyName": "data",
+        "outputPrefix": "coupon_"
+      },
+      "id": "56c3178d-0c59-510f-a785-f274173d18d3",
+      "name": "Unzip coupons",
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## One template, two personalized coupons\n\nThis demo gives **Zandovi** two rows of data and gets back two PNG coupons: the same design with a different name, discount, code and expiry text. It needs no Stripe, Google Sheets or email account.\n\n**Setup**\n1. Add a **Zandovi API** credential (API key with `templates:read`, `templates:write`, `render`) to **Coupon template**, **Render both coupons** and **Get ZIP link**.\n2. Press **Execute workflow**.\n3. Open **Unzip coupons** and look at its binary output: `demoanna20.png` and `demomarc15.png` (file names are lowercased).\n\nThe run renders two images from your Zandovi plan. The codes are demo values and cannot be redeemed anywhere.",
+        "height": 440,
+        "width": 600,
+        "color": 4
+      },
+      "id": "5cb9d18d-7d54-5c12-90eb-af94d326d9ed",
+      "name": "Sticky setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### The template\n**Coupon template** copies the *Coupon – percentage discount* starter (`ecom-store-coupon-percentage`) from the Zandovi library into your oldest project the first time, then reuses that copy. Edit the copy in the Zandovi designer to change colours, fonts or the logo; the workflow keeps finding it.\n\n**Two customers** holds the data. Each key is a variable of the template, the same columns as `coupon-batch-demo.csv`.",
+        "height": 300,
+        "width": 440,
+        "color": 6
+      },
+      "id": "ffa1a9fc-850c-5c08-8b37-db816f50ac73",
+      "name": "Sticky template",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### One batch job, one ZIP\n**Render both coupons** sends every input item as one row of a single batch job and waits until it has finished. Rows are checked first: an invalid value rejects the whole submission before anything is rendered or charged, and the message names the row. The output shows `completedItems` and `failedItems`.\n\n**Get ZIP link** returns a signed download link that **expires after about an hour**. The workflow downloads and unzips the archive right away and does not store it anywhere: add an upload or email node after **Unzip coupons** to keep the images.\n\nRunning the workflow again is a new execution, so it renders and is charged again.",
+        "height": 360,
+        "width": 460,
+        "color": 5
+      },
+      "id": "5f2135ff-8323-53bc-b0f1-d06d23f1c68e",
+      "name": "Sticky batch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        -260
+      ]
+    }
+  ],
+  "connections": {
+    "Run the demo": {
+      "main": [
+        [
+          {
+            "node": "Coupon template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coupon template": {
+      "main": [
+        [
+          {
+            "node": "Two customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Two customers": {
+      "main": [
+        [
+          {
+            "node": "Render both coupons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Render both coupons": {
+      "main": [
+        [
+          {
+            "node": "Get ZIP link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ZIP link": {
+      "main": [
+        [
+          {
+            "node": "Download ZIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download ZIP": {
+      "main": [
+        [
+          {
+            "node": "Unzip coupons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

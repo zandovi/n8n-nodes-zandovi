@@ -1,0 +1,3 @@
+store_name,badge_text,discount_value,offer_text,description,code_label,coupon_code,conditions,expiry_text,cta_text,footer_note
+"STUDIO NORD","WELCOME OFFER","20%","OFF YOUR NEXT ORDER","A little welcome gift for Anna.","YOUR CODE","DEMOANNA20","Min. order $50","Valid for 14 days","Shop now","Demo only. Code cannot be redeemed."
+"STUDIO NORD","MEMBER OFFER","15%","OFF YOUR NEXT ORDER","Thanks for shopping with us, Marcus.","YOUR CODE","DEMOMARC15","Min. order $50","Valid for 7 days","Shop now","Demo only. Code cannot be redeemed."

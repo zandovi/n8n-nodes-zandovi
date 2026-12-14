@@ -10,6 +10,8 @@ import cardFormExample from '../examples/christmas-card-web-form.json';
 import assistantExample from '../examples/ai-design-assistant-chat.json';
 import socialExample from '../examples/instagram-facebook-daily-post.json';
 import celebrationsExample from '../examples/team-celebrations-slack.json';
+import couponBatchExample from '../examples/coupon-batch-demo.json';
+import couponBatchCsv from '../examples/coupon-batch-demo.csv?raw';
 import readme from '../README.md?raw';
 
 const ZANDOVI_TYPE = '@zandovi/n8n-nodes-zandovi.zandovi';
@@ -422,6 +424,7 @@ const SCENARIO_TYPES = new Set([
 	'n8n-nodes-base.facebookGraphApi',
 	'n8n-nodes-base.wait',
 	'n8n-nodes-base.slack',
+	'n8n-nodes-base.compression',
 	'@n8n/n8n-nodes-langchain.chatTrigger',
 	'@n8n/n8n-nodes-langchain.agent',
 	'@n8n/n8n-nodes-langchain.lmChatAnthropic',
@@ -434,6 +437,7 @@ const SCENARIOS: Record<string, unknown> = {
 	'ai-design-assistant-chat.json': assistantExample,
 	'instagram-facebook-daily-post.json': socialExample,
 	'team-celebrations-slack.json': celebrationsExample,
+	'coupon-batch-demo.json': couponBatchExample,
 };
 /** Parameters n8n adds to a node used as an AI Agent tool. */
 const TOOL_PARAMETERS = new Set(['descriptionType', 'toolDescription']);
@@ -562,6 +566,63 @@ describe('scenario example specifics', () => {
 			templateId: { __rl: true, mode: 'id', value: '={{ $json.templateId }}' },
 			variablesInput: 'json',
 		});
+	});
+
+	it('Coupon batch demo: Zandovi is the only credential, both rows go into one PNG batch job named by coupon code', () => {
+		const workflow = couponBatchExample as unknown as Workflow;
+		// Nothing but the Zandovi node needs an account, so a reader can run it with one credential.
+		expect(workflow.nodes.map((node) => node.type).sort()).toEqual(
+			[
+				'n8n-nodes-base.manualTrigger',
+				ZANDOVI_TYPE,
+				'n8n-nodes-base.code',
+				ZANDOVI_TYPE,
+				ZANDOVI_TYPE,
+				'n8n-nodes-base.httpRequest',
+				'n8n-nodes-base.compression',
+				'n8n-nodes-base.stickyNote',
+				'n8n-nodes-base.stickyNote',
+				'n8n-nodes-base.stickyNote',
+			].sort(),
+		);
+		expect(workflow.nodes.find((node) => node.type === 'n8n-nodes-base.httpRequest')!.parameters.authentication).toBeUndefined();
+		const copy = workflow.nodes.find((node) => node.name === 'Coupon template')! as WorkflowNode & { executeOnce?: boolean };
+		expect(copy.parameters).toMatchObject({
+			operation: 'createFromLibrary',
+			libraryTemplateId: 'ecom-store-coupon-percentage',
+			reuseExisting: true,
+		});
+		expect(copy.executeOnce).toBe(true);
+		const submit = workflow.nodes.find((node) => node.name === 'Render both coupons')!;
+		expect(submit.parameters).toMatchObject({
+			resource: 'batchJob',
+			operation: 'submit',
+			templateId: { __rl: true, mode: 'id', value: '={{ $json.templateId }}' },
+			variablesInput: 'json',
+			variablesJson: '={{ $json.variables }}',
+			format: 'png',
+			waitForCompletion: true,
+			options: { filenamePattern: '{coupon_code}' },
+		});
+		const chain = ['Run the demo', 'Coupon template', 'Two customers', 'Render both coupons', 'Get ZIP link', 'Download ZIP', 'Unzip coupons'];
+		const connections = workflow.connections as unknown as Connections;
+		chain.slice(0, -1).forEach((name, index) => expect(connections[name].main[0][0].node).toBe(chain[index + 1]));
+		expect(stickyText(workflow)).toMatch(/expires after about an hour/);
+		expect(stickyText(workflow)).toMatch(/cannot be redeemed/);
+	});
+
+	it('Coupon batch demo: the rows in the Code node and the CSV fixture use exactly the variables of the starter', () => {
+		// The variables of the `ecom-store-coupon-percentage` library starter.
+		const starterVariables = ['badge_text', 'code_label', 'conditions', 'coupon_code', 'cta_text', 'description', 'discount_value', 'expiry_text', 'footer_note', 'offer_text', 'store_name'];
+		const [header, ...lines] = couponBatchCsv.trim().split('\n');
+		expect(header.split(',').sort()).toEqual(starterVariables);
+		expect(lines).toHaveLength(2);
+		const code = String((couponBatchExample as unknown as Workflow).nodes.find((node) => node.name === 'Two customers')!.parameters.jsCode);
+		for (const name of starterVariables) expect(code.match(new RegExp(`\\b${name}:`, 'g')), name).toHaveLength(2);
+		// Every CSV value is the value the workflow renders.
+		for (const line of lines) {
+			for (const [, value] of line.matchAll(/"([^"]*)"/g)) expect(code, value).toContain(`'${value}'`);
+		}
 	});
 
 	it('Instagram: renders JPEG, the only format Instagram accepts', () => {

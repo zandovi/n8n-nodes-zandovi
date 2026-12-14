@@ -135,8 +135,8 @@
     },
     {
       "parameters": {
-        "content": "## PDF certificate from Google Sheets\n**Starter:** `certificate-starter-variables`. The Create certificate template node copies it into your account; Reuse Existing Copy is on, so the copy is made once and reused on every run. Edit the copy in the Zandovi designer to add your logo and signature.\n\n**API key scopes:** `templates:write` (Create From Library), `templates:read` and `render` (Generate).\n\nConnect your own **Zandovi API**, **Google Sheets**, **Gmail** and **Google Drive** credentials. The sheet needs the columns Recipient Name, Course, Completion Date, Certificate ID and Email. The PDF is named after the recipient (File Name option), or \"Unnamed recipient\" when the name is empty.",
-        "height": 320,
+        "content": "## PDF certificate from Google Sheets\n**Starter:** `certificate-starter-variables`. The Create certificate template node copies it into your account; Reuse Existing Copy is on, so the copy is made once and reused on every run. Edit the copy in the Zandovi designer to add your logo and signature.\n\n**API key scopes:** `templates:write` (Create From Library), `templates:read` and `render` (Generate).\n\nConnect your own **Zandovi API**, **Google Sheets**, **Gmail** and **Google Drive** credentials. The sheet needs the columns Recipient Name, Course, Completion Date, Certificate ID and Email. The PDF is named after the recipient (File Name option), or \"Unnamed recipient\" when the name is empty.\n\n**Columns are not variable names.** Generate certificate maps each sheet column to a template variable: Recipient Name → `recipient_name`, Course → `course_name`, Completion Date → `completion_date`, Certificate ID → `certificate_id`. An empty cell renders the template's default text.\n\n**Dry run:** deactivate the Gmail and Drive nodes, add a test row and run the workflow once; the PDF is in the output of Generate certificate.",
+        "height": 520,
         "width": 460
       },
       "name": "Note: setup",
@@ -144,7 +144,7 @@
       "typeVersion": 1,
       "position": [
         -20,
-        -180
+        -380
       ]
     }
   ],

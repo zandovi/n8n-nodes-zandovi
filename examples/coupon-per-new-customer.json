@@ -91,8 +91,8 @@
     },
     {
       "parameters": {
-        "content": "## Coupon for every new customer\n**Starter:** `coupon-starter-variables` (copied into your account by the Create coupon template node; Reuse Existing Copy is on, so it is created once).\n\n**API key scopes:** `templates:write` (Create From Library), `templates:read` and `render` (Generate).\n\nConnect your own **Zandovi API**, **Stripe API** and **Gmail** credentials. The QR code encodes `redeem_url`.",
-        "height": 280,
+        "content": "## Coupon for every new customer\n**Starter:** `coupon-starter-variables` (copied into your account by the Create coupon template node; Reuse Existing Copy is on, so it is created once).\n\n**API key scopes:** `templates:write` (Create From Library), `templates:read` and `render` (Generate).\n\nConnect your own **Zandovi API**, **Stripe API** and **Gmail** credentials. The QR code encodes `redeem_url`.\n\n**This is a demo coupon.** `promo_code` is a made-up code that no shop will accept, and `redeem_url` points to example.com. Before you activate the workflow, replace both with a real promotion code and redemption URL from your shop, and test with a Stripe test-mode event and an inbox you control.",
+        "height": 420,
         "width": 440
       },
       "name": "Note: setup",
@@ -100,7 +100,7 @@
       "typeVersion": 1,
       "position": [
         -20,
-        -120
+        -260
       ]
     }
   ],
